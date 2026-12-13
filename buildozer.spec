@@ -14,6 +14,8 @@ android.permissions = READ_MEDIA_IMAGES
 android.archs = arm64-v8a
 android.allow_backup = True
 p4a.branch = master
+android.api = 34
+android.accept_sdk_license = True
 
 [buildozer]
 log_level = 2

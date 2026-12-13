@@ -30,7 +30,9 @@ jobs:
           pip install buildozer cython==0.29.36
 
       - name: Build Android debug APK
-        run: buildozer -v android debug
+        env:
+          JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
+        run: yes | buildozer -v android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
