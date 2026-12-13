@@ -19,7 +19,12 @@ class HabitQuantaApp(MDApp):
         self.engine = HabitEngine()
         self.manager = MDScreenManager()
 
-        home = HomeScreen(self.engine, on_open_section=self.open_section)
+        home = HomeScreen(
+            self.engine,
+            on_open_section=self.open_section,
+            on_open_form=self.open_habit_form,
+            on_open_settings=self.open_settings,
+        )
         self.manager.add_widget(home)
         for section_key in ("impulse", "reactor", "resonance"):
             self.manager.add_widget(

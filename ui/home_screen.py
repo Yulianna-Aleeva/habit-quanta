@@ -1,7 +1,8 @@
-from typing import Callable
+from typing import Callable, Optional
 
 from kivy.uix.scrollview import ScrollView
 from kivymd.uix.boxlayout import MDBoxLayout
+from kivymd.uix.button import MDFlatButton
 from kivymd.uix.card import MDCard
 from kivymd.uix.label import MDLabel
 from kivymd.uix.screen import MDScreen
@@ -21,6 +22,8 @@ class HomeScreen(MDScreen):
         self,
         engine: HabitEngine,
         on_open_section: Callable[[str], None],
+        on_open_form: Optional[Callable[[], None]] = None,
+        on_open_settings: Optional[Callable[[], None]] = None,
         **kwargs: object,
     ) -> None:
         super().__init__(name="home", **kwargs)
@@ -42,6 +45,26 @@ class HomeScreen(MDScreen):
             tile.add_widget(MDLabel(text=title, halign="center", theme_text_color="Custom", text_color=TEXT_PRIMARY))
             tiles_row.add_widget(tile)
 
+        actions_row = MDBoxLayout(orientation="horizontal", spacing=8, size_hint_y=None, height=40)
+        if on_open_form is not None:
+            actions_row.add_widget(
+                MDFlatButton(
+                    text="Новая привычка",
+                    theme_text_color="Custom",
+                    text_color=RGBA_PALETTE["accent"],
+                    on_release=lambda _widget: on_open_form(),
+                )
+            )
+        if on_open_settings is not None:
+            actions_row.add_widget(
+                MDFlatButton(
+                    text="Настройки",
+                    theme_text_color="Custom",
+                    text_color=TEXT_PRIMARY,
+                    on_release=lambda _widget: on_open_settings(),
+                )
+            )
+
         self.assistant_label = MDLabel(
             text="",
             size_hint_y=None,
@@ -56,6 +79,7 @@ class HomeScreen(MDScreen):
         scroll.add_widget(self.calendar_box)
 
         root.add_widget(tiles_row)
+        root.add_widget(actions_row)
         root.add_widget(self.assistant_label)
         root.add_widget(scroll)
         self.add_widget(root)
