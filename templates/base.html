@@ -1,0 +1,35 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Кванта Воли{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/theme.css' %}">
+</head>
+<body>
+    <header class="topbar">
+        <a href="/" class="brand">Кванта Воли</a>
+        {% if user.is_authenticated %}
+        <nav class="nav-links">
+            <a href="/?section=reactor" class="{% if active_section == 'reactor' %}active{% endif %}">Реактор</a>
+            <a href="/?section=resonance" class="{% if active_section == 'resonance' %}active{% endif %}">Резонанс</a>
+            <a href="/?section=impulse" class="{% if active_section == 'impulse' %}active{% endif %}">Импульс</a>
+            <a href="/profile/" class="{% if active_section == 'profile' %}active{% endif %}">Профиль</a>
+        </nav>
+        {% endif %}
+    </header>
+
+    <main class="container">
+        {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
