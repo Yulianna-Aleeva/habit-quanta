@@ -37,7 +37,9 @@ def _steps_to_threshold(habit: Habit) -> int | None:
 
 def build_daily_advice(user: AbstractBaseUser, target_date: date) -> dict[str, Any]:
     active_habits = list(
-        Habit.objects.filter(user=user, is_active=True).select_related("reward")
+        Habit.objects.filter(user=user, is_active=True)
+        .select_related("reward")
+        .prefetch_related("subtasks")
     )
     done_ids = set(
         HabitLog.objects.filter(
