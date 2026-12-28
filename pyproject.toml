@@ -1,0 +1,8 @@
+[project]
+name = 'habit-quanta'
+version = '0.1.0'
+description = 'Физический трекер привычек Кванта Воли'
+authors = [
+ {name = "Yulianna-Aleeva",email = "89673838388@mail.ru"}
+]
+requires-python = '>=3.10'
