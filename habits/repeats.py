@@ -126,3 +126,21 @@ def is_scheduled_for_date(habit: Habit, target_date: date) -> bool:
         return habit.next_due_date == target_date
 
     return False
+
+
+def compute_initial_due_date(habit: Habit, created_date: date) -> date | None:
+    if habit.repeat_type == Habit.RepeatType.FROM_COMPLETION:
+        return None
+
+    if habit.repeat_type == Habit.RepeatType.CYCLIC:
+        return created_date
+
+    if habit.repeat_type in (Habit.RepeatType.WEEKDAYS, Habit.RepeatType.MONTH_DAYS):
+        if is_scheduled_for_date(habit, created_date):
+            return created_date
+        return calculate_next_due_date(habit, created_date)
+
+    if habit.repeat_type == Habit.RepeatType.QUOTA:
+        return calculate_next_due_date(habit, created_date)
+
+    raise ValueError(f"Неизвестный тип повтора: {habit.repeat_type}")
