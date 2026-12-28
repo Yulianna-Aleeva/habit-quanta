@@ -163,12 +163,17 @@ class Habit(models.Model):
         if self.mode == self.Mode.BOILING and self.is_fluctuation:
             raise ValidationError("В режиме «Точка кипения» подрежим «Флуктуация» запрещён.")
 
+        if self.mode == self.Mode.PRECESSION and not self.is_fluctuation:
+            raise ValidationError("В режиме «Прецессия» подрежим «Флуктуация» должен быть включён.")
+
         if (self.mode in (self.Mode.HALF_LIFE, self.Mode.BOILING) or self.is_quantum_leap) and not self.period_days:
             raise ValidationError("Для выбранного режима или «Квантового скачка» укажите длительность цикла.")
 
         if self.repeat_type == self.RepeatType.QUOTA:
             if not self.quota_unit:
                 raise ValidationError("Для типа повтора «Квота» необходимо указать период квоты.")
+            if self.quota_unit == self.QuotaUnit.DAY and self.repeat_interval > 1:
+                raise ValidationError("Для дневной квоты в текущей версии допустимо значение 1.")
         else:
             self.quota_unit = ""
 
@@ -185,6 +190,8 @@ class Habit(models.Model):
         if self.repeat_type in (self.RepeatType.FROM_COMPLETION, self.RepeatType.CYCLIC):
             if not self.repeat_unit:
                 raise ValidationError("Необходимо указать единицу интервала.")
+            if self.repeat_unit == self.TimeUnit.HOURS:
+                raise ValidationError("Почасовые повторы будут доступны в следующей версии.")
         else:
             self.repeat_unit = ""
 
