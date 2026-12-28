@@ -18,8 +18,8 @@ class UserProfile(models.Model):
         default=Gender.FEMALE,
         verbose_name="Пол",
     )
-    gate_pin_hash = models.CharField(max_length=88, blank=True, default="", verbose_name="PIN-код приложения")
-    impulse_pin_hash = models.CharField(max_length=88, blank=True, default="", verbose_name="PIN-код Импульса")
+    gate_pin_hash = models.CharField(max_length=138, blank=True, default="", verbose_name="PIN-код приложения")
+    impulse_pin_hash = models.CharField(max_length=138, blank=True, default="", verbose_name="PIN-код Импульса")
     impulse_visible = models.BooleanField(default=False, verbose_name="Показывать Импульс в календаре")
 
 
