@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}{% if is_edit %}Редактирование привычки{% else %}Новая привычка{% endif %} — Кванта Воли{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h2 style="color: var(--accent-gold);">
+            {% if is_edit %}Редактировать: {{ habit.title }}{% else %}Создать новую привычку{% endif %}
+        </h2>
+        <a href="{% url 'habits-web:dashboard' %}?section={{ selected_section }}" class="btn btn-outline" style="font-size: 0.85rem;">
+            ← Назад
+        </a>
+    </div>
+
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_habit">
+
+        <div style="margin-bottom: 14px;">
+            <label for="title" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Название *</label>
+            <input id="title" name="title" type="text" required value="{{ habit.title|default:'' }}"
+                   style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div>
+                <label for="section" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Раздел</label>
+                <select id="section" name="section"
+                        style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                    {% for val, label in sections %}
+                    <option value="{{ val }}" {% if selected_section == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="mode" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Физический режим</label>
+                <select id="mode" name="mode"
+                        style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                    {% for val, label in modes %}
+                    <option value="{{ val }}" {% if habit.mode == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 16px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" name="is_core" {% if habit.is_core %}checked{% endif %}>
+                <span>Ядро (главный фокус)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" name="is_fluctuation" {% if not is_edit or habit.is_fluctuation %}checked{% endif %}>
+                <span>Флуктуация (мягкий пропуск)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" name="is_quantum_leap" {% if habit.is_quantum_leap %}checked{% endif %}>
+                <span>Квантовый скачок (70%)</span>
+            </label>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div>
+                <label for="repeat_type" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Тип повтора</label>
+                <select id="repeat_type" name="repeat_type"
+                        style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                    {% for val, label in repeat_types %}
+                    <option value="{{ val }}" {% if habit.repeat_type == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="repeat_interval" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Интервал / Квота</label>
+                <input id="repeat_interval" name="repeat_interval" type="number" min="1" value="{{ habit.repeat_interval|default:'1' }}"
+                       style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+            </div>
+
+            <div>
+                <label for="repeat_unit" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Единица интервала</label>
+                <select id="repeat_unit" name="repeat_unit"
+                        style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                    {% for val, label in time_units %}
+                    <option value="{{ val }}" {% if habit.repeat_unit == val or not is_edit and val == 'days' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="quota_unit" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Период квоты</label>
+                <select id="quota_unit" name="quota_unit"
+                        style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                    <option value="">—</option>
+                    {% for val, label in quota_units %}
+                    <option value="{{ val }}" {% if habit.quota_unit == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div>
+                <label for="weekdays_mask" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Дни недели ISO (1=пн..7=вс)</label>
+                <input id="weekdays_mask" name="weekdays_mask" type="text" placeholder="1,3,5" value="{{ habit.weekdays_mask|default:'' }}"
+                       style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+            </div>
+
+            <div>
+                <label for="month_days_mask" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Числа месяца (1..31)</label>
+                <input id="month_days_mask" name="month_days_mask" type="text" placeholder="1,15" value="{{ habit.month_days_mask|default:'' }}"
+                       style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 16px;">
+            <div>
+                <label for="period_days" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Длительность цикла (дни)</label>
+                <input id="period_days" name="period_days" type="number" min="1" value="{{ habit.period_days|default:'' }}"
+                       style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+            </div>
+
+            <div>
+                <label for="rest_days" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Пауза отдыха (дни)</label>
+                <input id="rest_days" name="rest_days" type="number" min="0" value="{{ habit.rest_days|default:'0' }}"
+                       style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+            </div>
+
+            <div>
+                <label for="measure_unit" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Единица измерения</label>
+                <input id="measure_unit" name="measure_unit" type="text" placeholder="л, км, стр" value="{{ habit.measure_unit|default:'' }}"
+                       style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+            </div>
+
+            <div>
+                <label for="target_value" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Норма дня (число)</label>
+                <input id="target_value" name="target_value" type="text" inputmode="decimal" value="{{ habit.target_value|default:'' }}"
+                       style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+            </div>
+        </div>
+
+        {% if not is_edit %}
+        <div style="margin-bottom: 18px;">
+            <label for="reward_title" style="display: block; margin-bottom: 6px; color: var(--text-muted);">Награда за цикл (опционально)</label>
+            <input id="reward_title" name="reward_title" type="text" placeholder="Например: Новая книга или вечер отдыха"
+                   style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+        </div>
+        {% endif %}
+
+        <button type="submit" class="btn">{% if is_edit %}Сохранить изменения{% else %}Создать привычку{% endif %}</button>
+    </form>
+</div>
+
+{% if is_edit %}
+<div class="card">
+    <h3 style="color: var(--accent-gold); margin-bottom: 12px;">Чеклист подзадач</h3>
+    {% for st in habit.subtasks.all %}
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border);">
+        <span>{{ st.order }}. {{ st.title }}</span>
+        <form method="post" onsubmit="return confirm('Удалить этот пункт чеклиста?');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_subtask">
+            <input type="hidden" name="subtask_id" value="{{ st.id }}">
+            <button type="submit" class="btn btn-outline" style="padding: 4px 10px; font-size: 0.8rem; border-color: var(--danger); color: var(--danger);">
+                Удалить
+            </button>
+        </form>
+    </div>
+    {% empty %}
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 12px;">Подзадач пока нет.</p>
+    {% endfor %}
+
+    <form method="post" style="display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_subtask">
+        <input name="subtask_title" type="text" placeholder="Новый шаг чеклиста" required
+               style="flex: 1; min-width: 200px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+        <button type="submit" class="btn btn-outline">+ Добавить шаг</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3 style="color: var(--accent-gold); margin-bottom: 12px;">Награда за цикл</h3>
+    <form method="post" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_reward">
+        <input name="reward_title" type="text" placeholder="Название награды" value="{{ habit.reward.title|default:'' }}" required
+               style="flex: 1; min-width: 200px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+        <button type="submit" class="btn btn-outline">Сохранить награду</button>
+    </form>
+
+    {% if habit.reward %}
+    <form method="post" onsubmit="return confirm('Убрать награду у привычки?');">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete_reward">
+        <button type="submit" class="btn btn-outline" style="border-color: var(--danger); color: var(--danger); font-size: 0.85rem;">
+            Убрать награду
+        </button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h3 style="color: var(--danger); margin-bottom: 8px;">Архивация</h3>
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 12px;">
+        Привычка скроется с главного экрана, но история отметок сохранится в базе.
+    </p>
+    <form method="post" onsubmit="return confirm('Перенести привычку в архив?');">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="archive_habit">
+        <button type="submit" class="btn btn-outline" style="border-color: var(--danger); color: var(--danger);">
+            Перенести в архив
+        </button>
+    </form>
+</div>
+{% endif %}
+{% endblock %}

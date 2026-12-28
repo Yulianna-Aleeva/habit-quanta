@@ -3,16 +3,18 @@ from typing import Any
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
 from coach.advisor import build_daily_advice
-from habits.models import Habit, HabitLog, SubTask, SubtaskCompletion
+from habits.models import Habit, HabitLog, Reward, SubTask, SubtaskCompletion
 from habits.modes import calculate_cycle_progress
 from habits.modes.fluctuation import can_apply_fluctuation
 from habits.repeats import is_scheduled_for_date
+from habits.serializers import HabitSerializer, RewardSerializer, SubTaskSerializer
 from habits.services import record_fluctuation, record_habit_progress, toggle_subtask_completion
 from users.models import UserProfile
 from users.web_views import gate_required
@@ -151,3 +153,178 @@ def toggle_subtask_view(request: HttpRequest, subtask_id: int) -> HttpResponse:
     if request.method == "POST":
         toggle_subtask_completion(subtask, timezone.localdate())
     return _redirect_to_section(subtask.habit.section)
+
+
+def _push_serializer_errors(request: HttpRequest, errors: dict[str, Any]) -> None:
+    for field_errors in errors.values():
+        if isinstance(field_errors, list):
+            for err in field_errors:
+                messages.error(request, str(err))
+        else:
+            messages.error(request, str(field_errors))
+
+
+def _extract_habit_payload(request: HttpRequest) -> dict[str, Any]:
+    target_raw = request.POST.get("target_value", "").strip().replace(",", ".")
+    period_raw = request.POST.get("period_days", "").strip()
+    interval_raw = request.POST.get("repeat_interval", "1").strip()
+    rest_raw = request.POST.get("rest_days", "0").strip()
+
+    return {
+        "title": request.POST.get("title", "").strip(),
+        "section": request.POST.get("section", Habit.Section.REACTOR),
+        "mode": request.POST.get("mode", Habit.Mode.NONE),
+        "is_fluctuation": request.POST.get("is_fluctuation") == "on",
+        "is_core": request.POST.get("is_core") == "on",
+        "is_quantum_leap": request.POST.get("is_quantum_leap") == "on",
+        "repeat_type": request.POST.get("repeat_type", Habit.RepeatType.CYCLIC),
+        "repeat_interval": interval_raw or 1,
+        "repeat_unit": request.POST.get("repeat_unit", Habit.TimeUnit.DAYS),
+        "quota_unit": request.POST.get("quota_unit", ""),
+        "weekdays_mask": request.POST.get("weekdays_mask", "").strip(),
+        "month_days_mask": request.POST.get("month_days_mask", "").strip(),
+        "rest_days": rest_raw or 0,
+        "period_days": period_raw if period_raw != "" else None,
+        "measure_unit": request.POST.get("measure_unit", "").strip(),
+        "target_value": target_raw if target_raw != "" else None,
+    }
+
+
+@gate_required
+def habit_create_view(request: HttpRequest) -> HttpResponse:
+    default_section = request.GET.get("section", Habit.Section.REACTOR)
+    if default_section not in Habit.Section.values:
+        default_section = Habit.Section.REACTOR
+
+    if request.method == "POST":
+        payload = _extract_habit_payload(request)
+        reward_title = request.POST.get("reward_title", "").strip()
+
+        serializer = HabitSerializer(data=payload)
+        if not serializer.is_valid():
+            _push_serializer_errors(request, serializer.errors)
+            return redirect(f"{reverse('habits-web:habit-create')}?section={payload['section']}")
+
+        with transaction.atomic():
+            habit = serializer.save(user=request.user)
+            if reward_title:
+                reward_serializer = RewardSerializer(
+                    data={"habit": habit.id, "title": reward_title},
+                    context={"request": request},
+                )
+                if not reward_serializer.is_valid():
+                    _push_serializer_errors(request, reward_serializer.errors)
+                    transaction.set_rollback(True)
+                    return redirect(f"{reverse('habits-web:habit-create')}?section={habit.section}")
+                reward_serializer.save()
+
+        messages.success(request, f"Привычка «{habit.title}» создана.")
+        return _redirect_to_section(habit.section)
+
+    return render(
+        request,
+        "habits/habit_form.html",
+        {
+            "active_section": default_section,
+            "is_edit": False,
+            "habit": None,
+            "selected_section": default_section,
+            "sections": Habit.Section.choices,
+            "modes": Habit.Mode.choices,
+            "repeat_types": Habit.RepeatType.choices,
+            "time_units": Habit.TimeUnit.choices,
+            "quota_units": Habit.QuotaUnit.choices,
+        },
+    )
+
+
+@gate_required
+def habit_edit_view(request: HttpRequest, habit_id: int) -> HttpResponse:
+    habit = get_object_or_404(
+        Habit.objects.select_related("reward").prefetch_related("subtasks"),
+        pk=habit_id,
+        user=request.user,
+    )
+
+    if request.method == "POST":
+        action = request.POST.get("action", "update_habit")
+
+        if action == "archive_habit":
+            habit.is_active = False
+            habit.save(update_fields=["is_active", "updated_at"])
+            messages.success(request, f"Привычка «{habit.title}» перенесена в архив.")
+            return _redirect_to_section(habit.section)
+
+        if action == "add_subtask":
+            title = request.POST.get("subtask_title", "").strip()
+            next_order = habit.subtasks.count() + 1
+            subtask_serializer = SubTaskSerializer(
+                data={"habit": habit.id, "title": title, "order": next_order},
+                context={"request": request},
+            )
+            if subtask_serializer.is_valid():
+                subtask_serializer.save()
+                messages.success(request, "Пункт чеклиста добавлен.")
+            else:
+                _push_serializer_errors(request, subtask_serializer.errors)
+            return redirect("habits-web:habit-edit", habit_id=habit.id)
+
+        if action == "delete_subtask":
+            subtask_id = request.POST.get("subtask_id")
+            subtask = get_object_or_404(SubTask, pk=subtask_id, habit=habit)
+            subtask.delete()
+            messages.success(request, "Пункт чеклиста удалён.")
+            return redirect("habits-web:habit-edit", habit_id=habit.id)
+
+        if action == "save_reward":
+            reward_title = request.POST.get("reward_title", "").strip()
+            existing_reward = Reward.objects.filter(habit=habit).first()
+            if existing_reward is not None:
+                reward_serializer = RewardSerializer(
+                    existing_reward,
+                    data={"title": reward_title},
+                    partial=True,
+                    context={"request": request},
+                )
+            else:
+                reward_serializer = RewardSerializer(
+                    data={"habit": habit.id, "title": reward_title},
+                    context={"request": request},
+                )
+            if reward_serializer.is_valid():
+                reward_serializer.save()
+                messages.success(request, "Награда сохранена.")
+            else:
+                _push_serializer_errors(request, reward_serializer.errors)
+            return redirect("habits-web:habit-edit", habit_id=habit.id)
+
+        if action == "delete_reward":
+            Reward.objects.filter(habit=habit).delete()
+            messages.success(request, "Награда удалена.")
+            return redirect("habits-web:habit-edit", habit_id=habit.id)
+
+        payload = _extract_habit_payload(request)
+        serializer = HabitSerializer(habit, data=payload, partial=True)
+        if serializer.is_valid():
+            updated_habit = serializer.save()
+            messages.success(request, f"Привычка «{updated_habit.title}» обновлена.")
+            return _redirect_to_section(updated_habit.section)
+
+        _push_serializer_errors(request, serializer.errors)
+        return redirect("habits-web:habit-edit", habit_id=habit.id)
+
+    return render(
+        request,
+        "habits/habit_form.html",
+        {
+            "active_section": habit.section,
+            "is_edit": True,
+            "habit": habit,
+            "selected_section": habit.section,
+            "sections": Habit.Section.choices,
+            "modes": Habit.Mode.choices,
+            "repeat_types": Habit.RepeatType.choices,
+            "time_units": Habit.TimeUnit.choices,
+            "quota_units": Habit.QuotaUnit.choices,
+        },
+    )
