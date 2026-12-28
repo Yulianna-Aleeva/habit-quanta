@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Главная — Кванта Воли{% endblock %}
+
+{% block content %}
+<section class="card" style="border-color: var(--accent-gold);">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px;">
+        <span style="color: var(--accent-gold); font-weight: 700; font-size: 0.9rem; letter-spacing: 0.5px; text-transform: uppercase;">
+            Наставник дня • {{ today|date:"d.m.Y" }}
+        </span>
+        <span style="background: var(--bg); border: 1px solid var(--border); padding: 4px 10px; border-radius: 20px; font-size: 0.85rem; color: var(--accent-gold);">
+            Ядро: {{ advice.core_done }} / {{ advice.core_total }}
+        </span>
+    </div>
+    <p style="font-size: 1.02rem; margin-bottom: {% if advice.focus_habit %}14px{% else %}0{% endif %};">
+        {{ advice.advice_text }}
+    </p>
+    {% if advice.focus_habit %}
+    <a href="{% url 'habits-web:dashboard' %}?section={{ advice.focus_habit.section }}#habit-{{ advice.focus_habit.id }}"
+       class="btn btn-outline" style="font-size: 0.85rem;">
+        Перейти к фокусу: {{ advice.focus_habit.title }}
+    </a>
+    {% endif %}
+</section>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin: 20px 0 14px;">
+    <h1 style="font-size: 1.3rem; color: var(--accent-gold);">
+        {% if active_section == 'reactor' %}Реактор{% elif active_section == 'resonance' %}Резонанс{% else %}Импульс{% endif %}
+    </h1>
+    <span style="color: var(--text-muted); font-size: 0.9rem;">Активных шагов: {{ habit_cards|length }}</span>
+</div>
+
+{% for item in habit_cards %}
+<article id="habit-{{ item.habit.id }}" class="card"
+         style="{% if item.today_status == 'done' %}border-color: var(--success);{% elif item.is_due_today %}border-color: var(--accent-gold);{% endif %}">
+    <div style="display: flex; gap: 14px; align-items: flex-start;">
+        {% if item.icon_path %}
+        <img src="{% static item.icon_path %}" alt="{{ item.habit.get_mode_display }}"
+             style="width: 54px; height: 54px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0;">
+        {% else %}
+        <div style="width: 54px; height: 54px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; color: var(--accent-gold); font-weight: 700; font-size: 1.2rem; flex-shrink: 0;">
+            ✦
+        </div>
+        {% endif %}
+
+        <div style="flex: 1; min-width: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap;">
+                <h2 style="font-size: 1.1rem; font-weight: 600;">{{ item.habit.title }}</h2>
+                <span style="font-size: 0.85rem; color: var(--accent-gold); font-weight: 600;">
+                    Серия: {{ item.habit.streak }}
+                </span>
+            </div>
+
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 0.8rem;">
+                {% if item.habit.mode != 'none' %}
+                <span style="background: var(--bg); border: 1px solid var(--border); padding: 2px 8px; border-radius: 8px; color: var(--text-muted);">
+                    {{ item.habit.get_mode_display }}
+                </span>
+                {% endif %}
+                {% if item.habit.is_core %}
+                <span style="background: var(--bg); border: 1px solid var(--accent-gold); padding: 2px 8px; border-radius: 8px; color: var(--accent-gold);">
+                    Ядро
+                </span>
+                {% endif %}
+                {% if item.habit.is_inertia %}
+                <span style="background: var(--bg); border: 1px solid var(--success); padding: 2px 8px; border-radius: 8px; color: var(--success);">
+                    Инерция
+                </span>
+                {% endif %}
+                {% if item.habit.is_quantum_leap %}
+                <span style="background: var(--bg); border: 1px solid var(--border); padding: 2px 8px; border-radius: 8px; color: var(--text-muted);">
+                    Квантовый скачок
+                </span>
+                {% endif %}
+                {% if item.today_status == 'done' %}
+                <span style="background: var(--bg); border: 1px solid var(--success); padding: 2px 8px; border-radius: 8px; color: var(--success);">
+                    Выполнено сегодня{% if item.today_value %} ({{ item.today_value }} {{ item.habit.measure_unit }}){% endif %}
+                </span>
+                {% elif item.today_status == 'fluctuation' %}
+                <span style="background: var(--bg); border: 1px solid var(--accent-gold); padding: 2px 8px; border-radius: 8px; color: var(--accent-gold);">
+                    Флуктуация сегодня
+                </span>
+                {% elif item.is_due_today %}
+                <span style="background: var(--bg); border: 1px solid var(--accent-gold); padding: 2px 8px; border-radius: 8px; color: var(--accent-gold);">
+                    По плану сегодня
+                </span>
+                {% endif %}
+            </div>
+
+            {% if item.progress_percent is not None %}
+            <div style="margin-top: 10px;">
+                <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px;">
+                    <span>Прогресс цикла ({{ item.habit.streak }} / {{ item.habit.period_days }})</span>
+                    <span>{{ item.progress_percent }}%</span>
+                </div>
+                <div style="height: 6px; background: var(--bg); border-radius: 6px; overflow: hidden; border: 1px solid var(--border);">
+                    <div style="height: 100%; width: {{ item.progress_percent }}%; background: var(--accent-gold);"></div>
+                </div>
+                {% if item.habit.reward %}
+                <div style="font-size: 0.82rem; color: {% if item.habit.reward.is_unlocked %}var(--success){% else %}var(--text-muted){% endif %}; margin-top: 4px;">
+                    Награда: {{ item.habit.reward.title }} {% if item.habit.reward.is_unlocked %}(открыта){% endif %}
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if item.subtasks %}
+            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px;">
+                {% for st in item.subtasks %}
+                <form method="post" action="{% url 'habits-web:subtask-toggle' st.id %}" style="display: flex; align-items: center;">
+                    {% csrf_token %}
+                    <button type="submit"
+                            style="background: none; border: none; color: {% if st.is_done %}var(--text-muted){% else %}var(--text){% endif %}; text-decoration: {% if st.is_done %}line-through{% else %}none{% endif %}; cursor: pointer; font-size: 0.92rem; display: flex; align-items: center; gap: 8px; text-align: left;">
+                        <span style="color: var(--accent-gold);">{% if st.is_done %}☑{% else %}☐{% endif %}</span>
+                        <span>{{ st.title }}</span>
+                    </button>
+                </form>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                <form method="post" action="{% url 'habits-web:habit-complete' item.habit.id %}"
+                      style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    {% csrf_token %}
+                    {% if item.habit.measure_unit %}
+                    <input name="value" type="text" inputmode="decimal" required
+                           placeholder="{% if item.habit.target_value %}Цель: {{ item.habit.target_value }} {{ item.habit.measure_unit }}{% else %}{{ item.habit.measure_unit }}{% endif %}"
+                           style="width: 145px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.9rem;">
+                    <button type="submit" class="btn">Записать</button>
+                    {% else %}
+                    <button type="submit" class="btn">
+                        {% if item.today_status == 'done' %}Выполнено{% else %}Выполнить{% endif %}
+                    </button>
+                    {% endif %}
+                </form>
+
+                {% if item.can_fluctuate %}
+                <form method="post" action="{% url 'habits-web:habit-fluctuate' item.habit.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline">Флуктуация</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</article>
+{% empty %}
+<div class="card" style="text-align: center; color: var(--text-muted); padding: 32px 18px;">
+    В этом разделе пока нет активных привычек.
+</div>
+{% endfor %}
+{% endblock %}
