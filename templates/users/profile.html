@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Профиль и защита — Кванта Воли{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2 style="color: var(--accent-gold); margin-bottom: 16px;">Настройки профиля и PIN-кодов</h2>
+    <form method="post" action="{% url 'users-web:profile' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_profile">
+
+        <div style="margin-bottom: 14px;">
+            <label for="gender" style="display: block; margin-bottom: 6px; color: var(--text-muted);">
+                Оформление раздела «Импульс» (пол)
+            </label>
+            <select id="gender" name="gender"
+                    style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                <option value="female" {% if profile.gender == 'female' %}selected{% endif %}>Женский</option>
+                <option value="male" {% if profile.gender == 'male' %}selected{% endif %}>Мужской</option>
+            </select>
+        </div>
+
+        <div style="margin-bottom: 18px;">
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                <input type="checkbox" name="impulse_visible" {% if profile.impulse_visible %}checked{% endif %}>
+                <span>Показывать задачи «Импульса» в общем календаре</span>
+            </label>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 18px 0;">
+
+        <div style="margin-bottom: 14px;">
+            <label for="gate_pin" style="display: block; margin-bottom: 6px; color: var(--text-muted);">
+                PIN-код Врат (4 цифры) — {% if profile_data.has_gate_pin %}<strong style="color: var(--success);">установлен</strong>{% else %}не задан{% endif %}
+            </label>
+            <input id="gate_pin" name="gate_pin" type="password" inputmode="numeric" maxlength="4" placeholder="Новый PIN (4 цифры)"
+                   style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+            {% if profile_data.has_gate_pin %}
+            <label style="display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--danger); font-size: 0.9rem;">
+                <input type="checkbox" name="clear_gate_pin">
+                <span>Отключить PIN-код Врат</span>
+            </label>
+            {% endif %}
+        </div>
+
+        <div style="margin-bottom: 18px;">
+            <label for="impulse_pin" style="display: block; margin-bottom: 6px; color: var(--text-muted);">
+                PIN-код «Импульса» (4 цифры) — {% if profile_data.has_impulse_pin %}<strong style="color: var(--success);">установлен</strong>{% else %}не задан{% endif %}
+            </label>
+            <input id="impulse_pin" name="impulse_pin" type="password" inputmode="numeric" maxlength="4" placeholder="Новый PIN (4 цифры)"
+                   style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+            {% if profile_data.has_impulse_pin %}
+            <label style="display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--danger); font-size: 0.9rem;">
+                <input type="checkbox" name="clear_impulse_pin">
+                <span>Отключить PIN-код «Импульса»</span>
+            </label>
+            {% endif %}
+        </div>
+
+        <button type="submit" class="btn">Сохранить настройки</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3 style="color: var(--accent-gold); margin-bottom: 10px;">Сброс блокировки PIN</h3>
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 12px;">
+        Если попытки ввода PIN заблокированы, введите основной пароль от аккаунта.
+    </p>
+    <form method="post" action="{% url 'users-web:profile' %}" style="display: flex; gap: 10px; flex-wrap: wrap;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reset_locks">
+        <input name="password" type="password" placeholder="Основной пароль" required
+               style="flex: 1; min-width: 200px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+        <button type="submit" class="btn btn-outline">Сбросить блокировку</button>
+    </form>
+</div>
+
+<div class="card" style="display: flex; gap: 12px; justify-content: space-between; flex-wrap: wrap;">
+    {% if profile_data.has_gate_pin %}
+    <form method="post" action="{% url 'users-web:gate-lock' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline">Закрыть Врата</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'users-web:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline" style="border-color: var(--danger); color: var(--danger);">Выйти из аккаунта</button>
+    </form>
+</div>
+{% endblock %}
