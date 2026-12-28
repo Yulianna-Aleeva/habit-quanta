@@ -92,13 +92,13 @@ def calculate_next_due_date(habit: Habit, action_date: date) -> date:
         next_date = _step_interval(anchor, habit.repeat_interval, habit.repeat_unit)
         while next_date <= action_date:
             next_date = _step_interval(next_date, habit.repeat_interval, habit.repeat_unit)
-        return next_date + rest
+        return next_date
 
     if habit.repeat_type == Habit.RepeatType.WEEKDAYS:
-        return _next_weekday(action_date, habit.weekdays_mask) + rest
+        return _next_weekday(action_date, habit.weekdays_mask)
 
     if habit.repeat_type == Habit.RepeatType.MONTH_DAYS:
-        return _next_month_day(action_date, habit.month_days_mask) + rest
+        return _next_month_day(action_date, habit.month_days_mask)
 
     if habit.repeat_type == Habit.RepeatType.QUOTA:
         return _next_quota_period_start(action_date, habit.quota_unit) + rest
